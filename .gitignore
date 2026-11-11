@@ -7,3 +7,8 @@ __pycache__/
 figures/
 _setup_check.png
 .DS_Store
+*.pdf
+*.png
+*.mp4
+notebooks/*.pyi
+data/trojans/

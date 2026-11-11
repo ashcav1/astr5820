@@ -187,7 +187,9 @@ def scale_height(r, T, m_star=c.M_SUN, mu=c.MU_DISK):
     float or ndarray
         Scale height H [m]. Divide by r for the aspect ratio.
     """
-    raise NotImplementedError("PS3, section 1")
+    cs = sound_speed(T, mu=mu)
+    omega=keplerian_omega(r, m_star)
+    return cs/omega
 
 
 def sed(nu, r_edges, T_func, distance, sigma_dust=None, kappa=None, cos_i=1.0):
@@ -235,4 +237,19 @@ def sed(nu, r_edges, T_func, distance, sigma_dust=None, kappa=None, cos_i=1.0):
     ndarray, shape (M,)
         F_nu [W m^-2 Hz^-1]. Multiply by nu for nu F_nu.
     """
-    raise NotImplementedError("PS3, section 1")
+    nu = np.atleast_1d(nu) # need to turn this into a 1D array so the loop alwayso works
+    r_mid = np.sqrt(r_edges[1:] * r_edges[:-1])
+    annulus_area = np.pi * (r_edges[1:]**2 - r_edges[:-1]**2)
+    T = T_func(r_mid)
+    F = np.zeros(len(nu))
+
+    for k in range(len(nu)):
+        B = planck_nu(nu[k], T)
+        if sigma_dust is None:
+            I=B
+        else:
+            tau = kappa(nu[k]) * sigma_dust(r_mid) / cos_i
+            I = (1.0 - np.exp(-tau)) * B
+        F[k] = cos_i / distance**2 * np.sum(annulus_area * I)
+    return F
+

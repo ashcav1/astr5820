@@ -1,0 +1,83 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from pathlib import Path
+
+from astrotools import constants as c
+from astrotools.cloud import collapse
+
+rho_core = collapse.number_density_to_mass_density(c.N_H2_CORE)
+mj_core = collapse.jeans_mass(c.T_CORE, rho_core)
+tff_core = collapse.free_fall_time(rho_core)
+
+rj_core = (3.0 * mj_core / (4.0 * np.pi * rho_core)) ** (1.0 / 3.0)
+lambda_j_core = 2.0 * rj_core
+mj_core_msun = c.msun(mj_core)
+lambda_j_core_pc = lambda_j_core / c.PC
+tff_core_yr = c.yr(tff_core)
+mj_over_m = mj_core / c.M_CORE
+m_over_mj = c.M_CORE / mj_core
+
+
+# Q3
+data_path = Path("data/herschel_core_catalog.csv")
+df = pd.read_csv(data_path)
+pre = df.loc[df["core_type"] == "prestellar"].copy()
+
+#get all the relevant data from the file
+T_core = pre["T_dust_K"].to_numpy() # K
+n_h2 = pre["n_H2_avd_cm3"].to_numpy() * 1.0e6 # 1/m3
+rho = collapse.number_density_to_mass_density(n_h2) #kgm^-3
+m_core = pre["M_core_msun"].to_numpy() * c.M_SUN #kg
+
+m_j = collapse.jeans_mass(T_core, rho)
+m_core_msun = c.msun(m_core)
+m_j_msun = c.msun(m_j)
+
+# MAKE PLOT LOGSPACE
+bins = np.logspace(-1.5, 1.5, 16)
+bin_centers = np.sqrt(bins[:-1] * bins[1:])
+count_core, _ = np.histogram(m_core_msun, bins=bins)
+count_jeans, _ = np.histogram(m_j_msun, bins=bins)
+core_peak = bin_centers[np.argmax(count_core)] # find the max based on the bins
+jeans_peak = bin_centers[np.argmax(count_jeans)]
+peak_ratio = jeans_peak / core_peak # the ratio
+median_ratio = np.median(m_j / m_core)
+
+fig, ax = plt.subplots(figsize=(6.5, 4.5))
+ax.hist(m_core_msun, bins=bins, histtype="step",label="HGBS core mass")
+ax.hist(m_j_msun, bins=bins, histtype="step", label="Jeans mass")
+ax.scatter([core_peak], [np.max(count_core)], color="blue")
+ax.scatter([jeans_peak], [np.max(count_jeans)], color="orange")
+ax.set_xscale("log")
+ax.set_xlabel("Mass [M_sun]")
+ax.set_ylabel("# of prestellar cores")
+ax.legend()
+fig.savefig("ps1_q3_mass_hist.png")
+
+efficiency_low = 0.2 / core_peak
+efficiency_high = 0.3 / core_peak
+
+# Q4
+thresholds = np.logspace(10, 12, 10)
+N_II = 622
+t_II = 2.0 * c.MYR
+
+N_pre = np.array([(n_h2 > threshold).sum() for threshold in thresholds])
+t_life = (N_pre / N_II) * t_II
+t_life_yr = c.yr(t_life)
+rho_thresholds = collapse.number_density_to_mass_density(thresholds)
+t_ff = collapse.free_fall_time(rho_thresholds)
+t_ff_yr = c.yr(t_ff)
+valid = N_pre > 0 #only where a prestellar core exists
+slope, intercept = np.polyfit(np.log10(t_ff_yr[valid]),np.log10(t_life_yr[valid]),1)
+mean_ratio = np.mean(t_life[valid] / t_ff[valid])
+
+fig, ax = plt.subplots(figsize=(6.5, 4.5))
+ax.scatter(t_ff_yr, t_life_yr)
+ax.plot(t_ff_yr, t_ff_yr, "--")
+ax.set_xscale("log")
+ax.set_yscale("log")
+ax.set_xlabel("Freefall time [yr]")
+ax.set_ylabel("Core lifetime [yr]")
+fig.savefig("ps1_q4_lifetime_vs_tff.png")

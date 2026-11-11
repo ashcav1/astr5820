@@ -255,4 +255,8 @@ def step(sigma, grid, nu, dt):
 
     Return a new array rather than writing into sigma.
     """
-    raise NotImplementedError("PS3, section 1")
+    q = pad_with_boundaries(nu * sigma * np.sqrt(grid.r))
+    dq_dr = np.diff(q) / np.diff(grid.r_pad)
+    Mdot = 6.0 * np.pi * np.sqrt(grid.r_face) * dq_dr
+    dM = dt * (Mdot[1:] - Mdot[:-1])
+    return sigma + dM / grid.area

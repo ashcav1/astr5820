@@ -79,7 +79,11 @@ def rk4_step(func, t, y, dt):
     you return, and an in-place update would leave every stored step pointing at
     the same array.
     """
-    raise NotImplementedError("PS2, section 1")
+    k1 = np.asarray(func(t, y))
+    k2 = np.asarray(func(t + dt/2, y + dt/2 * k1))
+    k3 = np.asarray(func(t + dt/2, y + dt/2 * k2))
+    k4 = np.asarray(func(t + dt, y + dt * k3))
+    return y + dt/6 * (k1 + 2 * k2 + 2 * k3 + k4)
 
 
 def integrate(stepper, func, y0, t_span, dt, store_every=1):

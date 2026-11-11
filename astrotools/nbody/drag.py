@@ -59,7 +59,18 @@ def hill_drag_derivs(t, y, st, dv):
     initial_state keeps its radial velocity, the drift velocity
     -2 st dv / (1 + st^2), while its azimuthal velocity follows the shear.
     """
-    raise NotImplementedError("PS4, section 1")
+    x = y[0]
+    y_pos = y[1]
+    vx = y[2]
+    vy = y[3]
+
+    r = np.sqrt(x**2 +y_pos**2)
+    uy = -1.5 * x -dv
+
+    ax = 2 * vy +3 * x -3 * x / r**3 - vx /st
+    ay = -2 * vx -3 * y_pos / r**3 - (vy - uy) /st
+
+    return np.array([vx, vy, ax, ay])
 
 
 def initial_state(x0, st, dv):
