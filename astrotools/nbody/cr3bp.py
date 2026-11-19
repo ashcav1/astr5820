@@ -53,3 +53,35 @@ class CR3BP:
                 [0.5 - mu, -h, 0.0],
             ]
         )
+
+    
+    def potential_hessian(self, x, y, z=0.0):
+        mu = self.mu
+        r1, r2 = self.distances(x, y, z)
+        a = (1 - mu) / r1**3 + mu / r2**3
+        b = 3.0 * (1 - mu) / r1**5
+        c = 3.0 * mu / r2**5
+        uxx = 1.0 - a + b * (x + mu) ** 2 + c * (x - 1 + mu) ** 2
+        uyy = 1.0 - a + (b + c) * y**2
+        uzz = -a + (b + c) * z**2
+        uxy = (b * (x + mu) + c * (x - 1 + mu)) * y
+        uxz = (b * (x + mu) + c * (x - 1 + mu)) * z
+        uyz = (b + c) * y * z
+        return uxx, uyy, uzz, uxy, uxz, uyz
+
+    def linear_matrix(self, x, y, z=0.0): # matrix A
+        uxx, uyy, uzz, uxy, uxz, uyz = self.potential_hessian(x, y, z)
+        return np.array(
+            [
+                [0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+                [0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+                [0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+                [uxx, uxy, uxz, 0.0, 2.0, 0.0],
+                [uxy, uyy, uyz, -2.0, 0.0, 0.0],
+                [uxz, uyz, uzz, 0.0, 0.0, 0.0],
+            ]
+        )
+
+    def eigenvalues_at(self, index):
+        x, y, z = self.lagrange_points()[index]
+        return np.linalg.eigvals(self.linear_matrix(x, y, z))

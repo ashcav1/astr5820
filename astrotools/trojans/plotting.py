@@ -65,3 +65,18 @@ def plot_zero_velocity(x, y, jacobi_grid, levels, titles, mu, points, filename):
         ax.set_xlabel("x [-]")
     axes[0].set_ylabel("y [-]")
     save(fig, filename)
+
+def plot_routh(mus, slow, fast, growth, routh_limit, filename):
+    """The two L4 frequencies and the growth rate against the mass ratio."""
+    use_project_style()
+    fig, ax = plt.subplots(figsize=(6.5, 4.0))
+    ax.plot(mus, slow, color=L4_COLOR, label="Libration frequency")
+    ax.plot(mus, fast, color=L5_COLOR, label="Epicyclic frequency")
+    ax.plot(mus, growth, color=JUMP_COLOR, label="Growth rate")
+    ax.axvline(routh_limit, color=GREY, linestyle="--", linewidth=1.2)
+    ax.text(routh_limit + 0.0007, 0.42, f"Routh limit\n$\\mu$ = {routh_limit:.4f}", color="#52514e")
+    ax.set_xlabel("Mass ratio $\\mu$")
+    ax.set_ylabel("Rate (per unit time)")
+    ax.set_title("Routh stability criterion")
+    ax.legend(loc="center left")
+    save(fig, filename)
