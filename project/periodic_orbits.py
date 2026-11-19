@@ -1,5 +1,3 @@
-import sys
-
 import numpy as np
 
 from astrotools.nbody import periodic
@@ -8,6 +6,10 @@ from astrotools.trojans import plotting
 
 system = CR3BP(9.54e-4)
 JUPITER_PERIOD_YR = 11.86
+
+# Settings for this run
+POINT = "L4"
+N_ARCS = 6
 
 
 def to_years(dimensionless_time):
@@ -30,7 +32,7 @@ def dominant_periods(times, x, count=2):
     return [to_years(1.0 / frequencies[k]) for k in peaks]
 
 
-def main(name, n_arcs=6):
+def main(name=POINT, n_arcs=N_ARCS):
     point = system.lagrange_points()[int(name[1]) - 1]
     equilibrium = np.concatenate([point, np.zeros(3)])
     frequencies, vectors = periodic.linear_modes(system, point)
@@ -78,4 +80,4 @@ def main(name, n_arcs=6):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main()

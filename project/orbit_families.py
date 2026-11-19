@@ -1,7 +1,5 @@
 """Families of periodic orbits about L4 or L5 by pseudo-arclength continuation."""
 
-import sys
-
 import numpy as np
 
 from astrotools.nbody import periodic
@@ -10,6 +8,10 @@ from astrotools.trojans import plotting
 
 system = CR3BP(9.54e-4)
 JUPITER_PERIOD_YR = 11.86
+
+# Settings for this run
+POINT = "L4"
+N_ARCS = 1
 
 # (name for titles, name for files, mode from slowest, phase index, step, number of orbits)
 FAMILIES = [
@@ -30,7 +32,7 @@ def compute_family(point, frequency, vector, phase_index, step, n_members, n_arc
     return periodic.pseudo_arclength(system, point, guess, 2.0 * np.pi / frequency, step, n_members, phase_index, n_arcs)
 
 
-def main(name, n_arcs):
+def main(name=POINT, n_arcs=N_ARCS):
     point = system.lagrange_points()[int(name[1]) - 1]
     frequencies, vectors = periodic.linear_modes(system, point)
     summary = []
@@ -53,4 +55,4 @@ def main(name, n_arcs):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 1)
+    main()
