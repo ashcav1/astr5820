@@ -94,3 +94,72 @@ def plot_rotating_orbits(paths, mu, points, filename):
   
     ax.legend(loc="right", fontsize=9)
     save(fig, filename)
+
+
+def plot_orbits_about_point(paths, point, point_name, title, filename):
+    """paths: list of (label, x, y, line style), drawn on one set of axes with the equilibrium point marked."""
+    use_project_style()
+    fig, ax = plt.subplots(figsize=(6.0, 5.0))
+    for (label, x, y, style), color in zip(paths, ORBIT_COLORS):
+        ax.plot(x, y, style, color=color, linewidth=1.2, label=label)
+    ax.scatter([point[0]], [point[1]], color=GREY, s=30, zorder=5)
+    ax.annotate(point_name, point[:2], textcoords="offset points", xytext=(5, 5))
+    ax.set_aspect("equal", adjustable="datalim")
+    ax.set_xlabel("x [-]")
+    ax.set_ylabel("y [-]")
+    ax.set_title(title)
+    ax.legend()
+    save(fig, filename)
+
+
+def plot_convergence(histories, title, filename):
+    """histories: list of (label, |F| at each iteration), on a log scale."""
+    use_project_style()
+    fig, ax = plt.subplots(figsize=(6.0, 4.0))
+    for (label, norms), color in zip(histories, ORBIT_COLORS):
+        ax.semilogy(np.arange(1, len(norms) + 1), norms, "o-", color=color, label=label)
+    ax.set_xlabel("Iteration")
+    ax.set_ylabel("|F|")
+    ax.set_title(title)
+    ax.legend()
+    save(fig, filename)
+
+
+def plot_family(paths, jacobi_values, point, point_name, title, filename):
+    """paths: list of (x, y, z), one per orbit, coloured by Jacobi constant. Drawn in 3D if any orbit leaves the plane."""
+    use_project_style()
+    three_d = any(np.abs(z).max() > 1e-9 for _, _, z in paths)
+    fig = plt.figure(figsize=(6.5, 5.5))
+    ax = fig.add_subplot(projection="3d" if three_d else None)
+    colormap = plt.get_cmap("viridis")
+    scale = plt.Normalize(min(jacobi_values), max(jacobi_values))
+    for (x, y, z), jacobi in zip(paths, jacobi_values):
+        coordinates = (x, y, z) if three_d else (x, y)
+        ax.plot(*coordinates, color=colormap(scale(jacobi)), linewidth=0.8)
+    if three_d:
+        ax.scatter([point[0]], [point[1]], [point[2]], color=GREY, s=30)
+        ax.set_zlabel("z [-]")
+        ax.locator_params(nbins=4)
+    else:
+        ax.scatter([point[0]], [point[1]], color=GREY, s=30, zorder=5)
+        ax.annotate(point_name, point[:2], textcoords="offset points", xytext=(5, 5))
+        ax.set_aspect("equal", adjustable="datalim")
+    ax.set_xlabel("x [-]")
+    ax.set_ylabel("y [-]")
+    ax.set_title(title)
+    fig.colorbar(plt.cm.ScalarMappable(norm=scale, cmap=colormap), ax=ax, label="Jacobi constant [-]", shrink=0.8, format="%.5f")
+    save(fig, filename)
+
+
+def plot_family_periods(families, title, filename):
+    """families: list of (label, Jacobi constants, periods in years)."""
+    use_project_style()
+    fig, ax = plt.subplots(figsize=(6.5, 4.0))
+    for (label, jacobi, periods), color in zip(families, ORBIT_COLORS):
+        ax.plot(jacobi, periods, ".-", color=color, label=label)
+    ax.set_yscale("log")
+    ax.set_xlabel("Jacobi constant [-]")
+    ax.set_ylabel("Period (yr)")
+    ax.set_title(title)
+    ax.legend()
+    save(fig, filename)
