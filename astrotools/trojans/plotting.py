@@ -1,0 +1,67 @@
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+L4_COLOR = "#2a78d6"
+L5_COLOR = "#eb6834"
+OBSERVED_COLOR = "#0b0b0b"
+JUMP_COLOR = "#1baf7a"
+PASSING_COLOR = "#6250d6"
+GROWTH_COLOR = "#e87ba4"
+GREY = "#9a9994"
+SUN_COLOR = "#eda100"
+ORBIT_COLORS = [L4_COLOR, JUMP_COLOR, L5_COLOR, PASSING_COLOR, GROWTH_COLOR]
+LAGRANGE_NAMES = ["L1", "L2", "L3", "L4", "L5"]
+
+
+def use_project_style():
+    """Apply the shared look. Every plotting function calls this first."""
+    plt.rcParams.update(
+        {
+            "figure.dpi": 120,
+            "savefig.dpi": 200,
+            "savefig.bbox": "tight",
+            "font.size": 11,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+            "axes.grid": True,
+            "grid.color": "#e6e5e1",
+            "grid.linewidth": 0.8,
+            "lines.linewidth": 2.0,
+            "legend.frameon": False,
+        }
+    )
+
+
+def save(fig, filename):
+    """Write a figure to a PNG file, making its folder if needed, then close it."""
+    path = Path(filename)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path)
+    plt.close(fig)
+    print("Saved", path)
+
+
+def mark_system(ax, mu, points):
+    """Draw the Sun, the planet and the five Lagrange points on rotating-frame axes."""
+    ax.scatter([-mu], [0.0], color=SUN_COLOR, s=80, zorder=5, label="Sun")
+    ax.scatter([1.0 - mu], [0.0], color=GREY, s=30, zorder=5, label="Planet")
+    ax.scatter(points[:, 0], points[:, 1], color=PASSING_COLOR, s=25, zorder=5, label="Lagrange points")
+    for name, point in zip(LAGRANGE_NAMES, points):
+        ax.annotate(name, point[:2], textcoords="offset points", xytext=(5, 5), fontsize=8)
+
+
+def plot_zero_velocity(x, y, jacobi_grid, levels, titles, mu, points, filename):
+    """Shade the forbidden region (grey) for each Jacobi constant in levels, one panel each."""
+    use_project_style()
+    fig, axes = plt.subplots(1, len(levels), figsize=(4.0 * len(levels), 4.3))
+    for ax, c, title in zip(axes, levels, titles):
+        ax.contourf(x, y, jacobi_grid, levels=[jacobi_grid.min(), c], colors=["#d9d8d3"])
+        ax.contour(x, y, jacobi_grid, levels=[c], colors=[GREY], linewidths=0.8)
+        mark_system(ax, mu, points)
+        ax.set_aspect("equal")
+        ax.set_title(f"{title}\nC = {c:.4f}", fontsize=9)
+        ax.set_xlabel("x [-]")
+    axes[0].set_ylabel("y [-]")
+    save(fig, filename)

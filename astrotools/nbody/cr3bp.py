@@ -27,3 +27,29 @@ class CR3BP:
         r1, r2 = self.distances(x, y, z)
         c = x**2 + y**2 + 2.0 * (1 - self.mu) / r1 + 2.0 * self.mu / r2 - v2
         return np.squeeze(c)
+
+    def _collinear_force(self, x): # helper function for lagrange calc
+        mu = self.mu
+        return (
+            x - (1 - mu) * (x + mu) / abs(x + mu) ** 3 - mu * (x - 1 + mu) / abs(x - 1 + mu) ** 3
+        )
+
+    def lagrange_points(self): #5 x 3 size
+        mu = self.mu
+        eps = 1e-9
+        hill = (mu / 3.0) ** (1.0 / 3.0)
+
+        #root finding
+        x1 = brentq(self._collinear_force, 1 - mu - 3 * hill, 1 - mu - eps)
+        x2 = brentq(self._collinear_force, 1 - mu + eps, 1 - mu + 3 * hill)
+        x3 = brentq(self._collinear_force, -2.0, -mu - eps)
+        h = np.sqrt(3.0) / 2.0
+        return np.array(
+            [
+                [x1, 0.0, 0.0],
+                [x2, 0.0, 0.0],
+                [x3, 0.0, 0.0],
+                [0.5 - mu, h, 0.0],
+                [0.5 - mu, -h, 0.0],
+            ]
+        )
