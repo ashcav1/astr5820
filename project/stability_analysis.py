@@ -48,6 +48,7 @@ def main():
     slow, fast, growth = routh_curves(mus)
     routh_limit = 0.5 * (1.0 - np.sqrt(23.0 / 27.0))
     plotting.plot_routh(mus, slow, fast, growth, routh_limit, "figures/routh_criterion.png")
+    plotting.show()
 
 
 if __name__ == "__main__":

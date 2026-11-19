@@ -7,24 +7,21 @@ from astrotools.trojans import plotting
 system = CR3BP(9.54e-4)
 JUPITER_PERIOD_YR = 11.86
 
-# Settings for this run
+
 POINT = "L4"
 N_ARCS = 6
 
 
 def to_years(dimensionless_time):
-    """Convert CR3BP time (one orbit = 2 pi) to years for Jupiter."""
     return dimensionless_time * JUPITER_PERIOD_YR / (2.0 * np.pi)
 
 
 def periodicity_error(state, period):
-    """How far the orbit ends from where it started after one period, in position units."""
     _, path = periodic.propagate(system, state, period, n_points=2)
     return np.linalg.norm(path[:3, -1] - state[:3])
 
 
 def dominant_periods(times, x, count=2):
-    """Periods (in years) of the strongest peaks in the spectrum of x(t)."""
     spectrum = np.abs(np.fft.rfft(x - x.mean()))
     frequencies = np.fft.rfftfreq(times.size, times[1] - times[0])
     peaks = [k for k in range(1, spectrum.size - 1) if spectrum[k] > spectrum[k - 1] and spectrum[k] >= spectrum[k + 1]]
@@ -77,6 +74,7 @@ def main(name=POINT, n_arcs=N_ARCS):
 
     histories = [("Single shooting", single_history), (f"Multiple shooting, {n_arcs} arcs", multiple_history)]
     plotting.plot_convergence(histories, f"Convergence about {name}", f"figures/convergence_{name}.png")
+    plotting.show()
 
 
 if __name__ == "__main__":

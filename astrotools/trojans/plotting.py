@@ -13,6 +13,7 @@ GREY = "#9a9994"
 SUN_COLOR = "#eda100"
 ORBIT_COLORS = [L4_COLOR, JUMP_COLOR, L5_COLOR, PASSING_COLOR, GROWTH_COLOR]
 LAGRANGE_NAMES = ["L1", "L2", "L3", "L4", "L5"]
+SHOW_FIGURES = True
 
 
 def use_project_style():
@@ -35,12 +36,18 @@ def use_project_style():
 
 
 def save(fig, filename):
-    """Write a figure to a PNG file, making its folder if needed, then close it."""
+    """Write a figure to a PNG file, making its folder if needed. Closes it unless SHOW_FIGURES is on."""
     path = Path(filename)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path)
-    plt.close(fig)
+    if not SHOW_FIGURES:
+        plt.close(fig)
     print("Saved", path)
+
+
+def show():
+    """Open every figure still open, each in its own window. Drag a 3D plot to rotate it."""
+    plt.show()
 
 
 def mark_system(ax, mu, points):
@@ -126,28 +133,25 @@ def plot_convergence(histories, title, filename):
 
 
 def plot_family(paths, jacobi_values, point, point_name, title, filename):
-    """paths: list of (x, y, z), one per orbit, coloured by Jacobi constant. Drawn in 3D if any orbit leaves the plane."""
+    """paths: list of (x, y, z), one per orbit, coloured by Jacobi constant, on 3D axes you can rotate."""
     use_project_style()
-    three_d = any(np.abs(z).max() > 1e-9 for _, _, z in paths)
-    fig = plt.figure(figsize=(6.5, 5.5))
-    ax = fig.add_subplot(projection="3d" if three_d else None)
+    fig = plt.figure(figsize=(7.0, 6.0))
+    ax = fig.add_subplot(projection="3d")
     colormap = plt.get_cmap("viridis")
     scale = plt.Normalize(min(jacobi_values), max(jacobi_values))
     for (x, y, z), jacobi in zip(paths, jacobi_values):
-        coordinates = (x, y, z) if three_d else (x, y)
-        ax.plot(*coordinates, color=colormap(scale(jacobi)), linewidth=0.8)
-    if three_d:
-        ax.scatter([point[0]], [point[1]], [point[2]], color=GREY, s=30)
-        ax.set_zlabel("z [-]")
-        ax.locator_params(nbins=4)
-    else:
-        ax.scatter([point[0]], [point[1]], color=GREY, s=30, zorder=5)
-        ax.annotate(point_name, point[:2], textcoords="offset points", xytext=(5, 5))
-        ax.set_aspect("equal", adjustable="datalim")
+        ax.plot(x, y, z, color=colormap(scale(jacobi)), linewidth=0.8)
+    ax.scatter([point[0]], [point[1]], [point[2]], color=GREY, s=30)
+    ax.text(point[0], point[1], point[2], f"  {point_name}")
+    in_plane = max(max(np.ptp(x), np.ptp(y)) for x, y, _ in paths) / 2.0
+    height = max(np.abs(z).max() for _, _, z in paths)
+    ax.set_zlim(-max(in_plane, height), max(in_plane, height))
+    ax.locator_params(nbins=4)
     ax.set_xlabel("x [-]")
     ax.set_ylabel("y [-]")
+    ax.set_zlabel("z [-]")
     ax.set_title(title)
-    fig.colorbar(plt.cm.ScalarMappable(norm=scale, cmap=colormap), ax=ax, label="Jacobi constant [-]", shrink=0.8, format="%.5f")
+    fig.colorbar(plt.cm.ScalarMappable(norm=scale, cmap=colormap), ax=ax, label="Jacobi constant [-]", shrink=0.7, pad=0.12, format="%.5f")
     save(fig, filename)
 
 

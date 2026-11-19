@@ -9,9 +9,8 @@ from astrotools.trojans import plotting
 system = CR3BP(9.54e-4)
 JUPITER_PERIOD_YR = 11.86
 
-# Settings for this run
 POINT = "L4"
-N_ARCS = 1
+N_ARCS = 4
 
 # (name for titles, name for files, mode from slowest, phase index, step, number of orbits)
 FAMILIES = [
@@ -52,6 +51,7 @@ def main(name=POINT, n_arcs=N_ARCS):
         summary.append((title, jacobi, years))
 
     plotting.plot_family_periods(summary, f"Families about {name}", f"figures/family_periods_{name}.png")
+    plotting.show()
 
 
 if __name__ == "__main__":

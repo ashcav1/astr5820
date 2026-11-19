@@ -44,6 +44,7 @@ def main():
     print_points(jupiter)
     draw_zero_velocity(jupiter, "figures/zero_velocity_curves.png")
     draw_zero_velocity(CR3BP(0.1), "figures/zero_velocity_curves_mu0.1.png")
+    plotting.show()
 
 
 if __name__ == "__main__":

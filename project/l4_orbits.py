@@ -9,7 +9,7 @@ from astrotools.trojans import plotting
 
 system = CR3BP(9.54e-4)
 
-# label, angle ahead of the planet in degrees, radial offset delta, number of orbits
+# label, angle ahead of the planet in degrees, radial offset (fraction of Sun-J distance), number of J orbits to prop for
 ORBIT_CASES = [
     ("orbit 1", 80.0, 0.005, 20),
     ("orbit 2", 60.0, 0.04, 50),
@@ -56,6 +56,7 @@ def main():
         paths.append((label, path[0], path[1]))
     plotting.plot_rotating_orbits(paths, system.mu, system.lagrange_points(), "figures/tadpole_horseshoe.png")
     compare_integrators()
+    plotting.show()
 
 
 if __name__ == "__main__":
