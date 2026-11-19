@@ -136,6 +136,7 @@ def plot_family(paths, jacobi_values, point, point_name, title, filename):
     in_plane = max(max(np.ptp(x), np.ptp(y)) for x, y, _ in paths) / 2.0
     height = max(np.abs(z).max() for _, _, z in paths)
     ax.set_zlim(-max(in_plane, height), max(in_plane, height))
+    ax.set_aspect("equal")
     ax.locator_params(nbins=4)
     ax.set_xlabel("x [-]")
     ax.set_ylabel("y [-]")
