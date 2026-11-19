@@ -80,3 +80,17 @@ def plot_routh(mus, slow, fast, growth, routh_limit, filename):
     ax.set_title("Routh stability criterion")
     ax.legend(loc="center left")
     save(fig, filename)
+
+def plot_rotating_orbits(paths, mu, points, filename):
+    """paths: list of (label, x, y) in the rotating frame, drawn with the Sun, planet and Lagrange points."""
+    use_project_style()
+    fig, ax = plt.subplots(figsize=(6.0, 6.0))
+    for (label, x, y), color in zip(paths, ORBIT_COLORS):
+        ax.plot(x, y, color=color, linewidth=0.9, label=label)
+    mark_system(ax, mu, points)
+    ax.set_aspect("equal")
+    ax.set_xlabel("x [-]")
+    ax.set_ylabel("y [-]")
+  
+    ax.legend(loc="right", fontsize=9)
+    save(fig, filename)
