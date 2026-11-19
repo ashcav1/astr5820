@@ -1,14 +1,12 @@
-"""Periodic orbits in the CR3BP: STM, single and multiple shooting, pseudo-arclength continuation."""
-
 import numpy as np
 from scipy.integrate import solve_ivp
 from scipy.linalg import null_space
 
 INTEGRATOR = {"method": "DOP853", "rtol": 1e-12, "atol": 1e-12}
+PHASE_INDEX = {"planar": 1, "vertical": 2}
 
 
 def stm_derivs(system, t, augmented):
-    """Derivative of the 42-element state: the 6 states, then the 6 x 6 STM row by row."""
     state = augmented[:6]
     stm = augmented[6:].reshape(6, 6)
     stm_dot = system.linear_matrix(*state[:3]) @ stm
@@ -16,7 +14,6 @@ def stm_derivs(system, t, augmented):
 
 
 def propagate_with_stm(system, state, duration):
-    """Final state and STM after `duration`."""
     augmented = np.concatenate([state, np.eye(6).ravel()])
     answer = solve_ivp(lambda t, y: stm_derivs(system, t, y), (0.0, duration), augmented, **INTEGRATOR)
     final = answer.y[:, -1]
@@ -24,14 +21,12 @@ def propagate_with_stm(system, state, duration):
 
 
 def propagate(system, state, duration, n_points=4000):
-    """Trajectory sampled at n_points equally spaced times. Returns (times, path), path of shape (6, n_points)."""
     times = np.linspace(0.0, duration, n_points)
     answer = solve_ivp(system.derivs, (0.0, duration), state, t_eval=times, **INTEGRATOR)
     return times, answer.y
 
 
 def linear_modes(system, point):
-    """Frequencies (slowest first) and 6-element eigenvectors of the oscillating linear modes at an equilibrium point."""
     values, vectors = np.linalg.eig(system.linear_matrix(*point))
     positive = values.imag > 1e-9
     frequencies, vectors = values.imag[positive], vectors[:, positive]
@@ -39,19 +34,20 @@ def linear_modes(system, point):
     return frequencies[order], vectors[:, order]
 
 
+def modes_in_plane(system, point, plane):
+    frequencies, vectors = linear_modes(system, point)
+    vertical = np.abs(vectors[2]) > np.abs(vectors[0]) + np.abs(vectors[1])
+    keep = vertical if plane == "vertical" else ~vertical
+    return frequencies[keep], vectors[:, keep]
+
+
 def initial_guess(point, vector, size, phase_index):
-    """State on one linear mode with position amplitude `size`, starting where coordinate `phase_index` equals the point's."""
     rotated = vector * np.exp(1j * (np.pi / 2.0 - np.angle(vector[phase_index])))
     delta = np.real(rotated) * size / np.linalg.norm(vector[:3])
     return np.concatenate([point, np.zeros(3)]) + delta
 
 
 def constraints(system, free_variables, n_arcs, phase_index, phase_value):
-    """Constraint vector F and Jacobian DF for n_arcs arcs that join up and close.
-
-    free_variables = [patch point 1 (6), ..., patch point n_arcs (6), T]. Every arc
-    lasts T / n_arcs. With n_arcs = 1 this is single shooting.
-    """
     patches = free_variables[:-1].reshape(n_arcs, 6)
     duration = free_variables[-1] / n_arcs
     F = np.zeros(6 * n_arcs)
@@ -72,7 +68,6 @@ def constraints(system, free_variables, n_arcs, phase_index, phase_value):
 
 
 def newton(system, free_variables, n_arcs, phase_index, phase_value, tolerance=1e-10, max_iterations=25):
-    """Minimum-norm Newton updates until |F| < tolerance. Returns (free variables, |F| history, converged)."""
     history = []
     for _ in range(max_iterations):
         F, DF = constraints(system, free_variables, n_arcs, phase_index, phase_value)
@@ -86,14 +81,12 @@ def newton(system, free_variables, n_arcs, phase_index, phase_value, tolerance=1
 
 
 def single_shooting(system, state, period, phase_index=1):
-    """Correct one state and the period. Returns (state, period, |F| history, converged)."""
     free_variables = np.append(state, period)
     solution, history, converged = newton(system, free_variables, 1, phase_index, state[phase_index])
     return solution[:6], solution[6], history, converged
 
 
 def multiple_shooting(system, state, period, n_arcs, phase_index=1):
-    """Correct n_arcs patch points and the period. Returns (patch points, period, |F| history, converged)."""
     _, path = propagate(system, state, period, n_points=n_arcs + 1)
     free_variables = np.append(path[:, :-1].T.ravel(), period)
     solution, history, converged = newton(system, free_variables, n_arcs, phase_index, state[phase_index])
@@ -101,16 +94,12 @@ def multiple_shooting(system, state, period, n_arcs, phase_index=1):
 
 
 def pseudo_arclength(system, point, state, period, step, n_members, phase_index=1, n_arcs=1):
-    """Continue a family away from an equilibrium point, starting from one periodic orbit. Returns a list of (state, period).
-
-    Predictor: step along the family tangent, the null space of DF.
-    Corrector: Newton on F plus the pseudo-arclength constraint (V - V_previous) . tangent = step.
-    If the corrector fails, the step is halved and tried again.
-    """
     phase_value = state[phase_index]
     _, path = propagate(system, state, period, n_points=n_arcs + 1)
     free_variables = np.append(path[:, :-1].T.ravel(), period)
-    free_variables, _, _ = newton(system, free_variables, n_arcs, phase_index, phase_value)
+    free_variables, _, converged = newton(system, free_variables, n_arcs, phase_index, phase_value)
+    if not converged:
+        raise RuntimeError("The first orbit did not converge. Start from a smaller orbit or use more arcs.")
     _, DF = constraints(system, free_variables, n_arcs, phase_index, phase_value)
     tangent = null_space(DF)[:, 0]
     if tangent[:6] @ (free_variables[:6] - np.concatenate([point, np.zeros(3)])) < 0.0:

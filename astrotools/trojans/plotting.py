@@ -17,7 +17,6 @@ SHOW_FIGURES = True
 
 
 def use_project_style():
-    """Apply the shared look. Every plotting function calls this first."""
     plt.rcParams.update(
         {
             "figure.dpi": 120,
@@ -36,7 +35,6 @@ def use_project_style():
 
 
 def save(fig, filename):
-    """Write a figure to a PNG file, making its folder if needed. Closes it unless SHOW_FIGURES is on."""
     path = Path(filename)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path)
@@ -46,12 +44,10 @@ def save(fig, filename):
 
 
 def show():
-    """Open every figure still open, each in its own window. Drag a 3D plot to rotate it."""
     plt.show()
 
 
 def mark_system(ax, mu, points):
-    """Draw the Sun, the planet and the five Lagrange points on rotating-frame axes."""
     ax.scatter([-mu], [0.0], color=SUN_COLOR, s=80, zorder=5, label="Sun")
     ax.scatter([1.0 - mu], [0.0], color=GREY, s=30, zorder=5, label="Planet")
     ax.scatter(points[:, 0], points[:, 1], color=PASSING_COLOR, s=25, zorder=5, label="Lagrange points")
@@ -60,7 +56,6 @@ def mark_system(ax, mu, points):
 
 
 def plot_zero_velocity(x, y, jacobi_grid, levels, titles, mu, points, filename):
-    """Shade the forbidden region (grey) for each Jacobi constant in levels, one panel each."""
     use_project_style()
     fig, axes = plt.subplots(1, len(levels), figsize=(4.0 * len(levels), 4.3))
     for ax, c, title in zip(axes, levels, titles):
@@ -74,7 +69,6 @@ def plot_zero_velocity(x, y, jacobi_grid, levels, titles, mu, points, filename):
     save(fig, filename)
 
 def plot_routh(mus, slow, fast, growth, routh_limit, filename):
-    """The two L4 frequencies and the growth rate against the mass ratio."""
     use_project_style()
     fig, ax = plt.subplots(figsize=(6.5, 4.0))
     ax.plot(mus, slow, color=L4_COLOR, label="Libration frequency")
@@ -89,7 +83,6 @@ def plot_routh(mus, slow, fast, growth, routh_limit, filename):
     save(fig, filename)
 
 def plot_rotating_orbits(paths, mu, points, filename):
-    """paths: list of (label, x, y) in the rotating frame, drawn with the Sun, planet and Lagrange points."""
     use_project_style()
     fig, ax = plt.subplots(figsize=(6.0, 6.0))
     for (label, x, y), color in zip(paths, ORBIT_COLORS):
@@ -104,7 +97,6 @@ def plot_rotating_orbits(paths, mu, points, filename):
 
 
 def plot_orbits_about_point(paths, point, point_name, title, filename):
-    """paths: list of (label, x, y, line style), drawn on one set of axes with the equilibrium point marked."""
     use_project_style()
     fig, ax = plt.subplots(figsize=(6.0, 5.0))
     for (label, x, y, style), color in zip(paths, ORBIT_COLORS):
@@ -120,7 +112,6 @@ def plot_orbits_about_point(paths, point, point_name, title, filename):
 
 
 def plot_convergence(histories, title, filename):
-    """histories: list of (label, |F| at each iteration), on a log scale."""
     use_project_style()
     fig, ax = plt.subplots(figsize=(6.0, 4.0))
     for (label, norms), color in zip(histories, ORBIT_COLORS):
@@ -133,7 +124,6 @@ def plot_convergence(histories, title, filename):
 
 
 def plot_family(paths, jacobi_values, point, point_name, title, filename):
-    """paths: list of (x, y, z), one per orbit, coloured by Jacobi constant, on 3D axes you can rotate."""
     use_project_style()
     fig = plt.figure(figsize=(7.0, 6.0))
     ax = fig.add_subplot(projection="3d")
@@ -156,7 +146,6 @@ def plot_family(paths, jacobi_values, point, point_name, title, filename):
 
 
 def plot_family_periods(families, title, filename):
-    """families: list of (label, Jacobi constants, periods in years)."""
     use_project_style()
     fig, ax = plt.subplots(figsize=(6.5, 4.0))
     for (label, jacobi, periods), color in zip(families, ORBIT_COLORS):
