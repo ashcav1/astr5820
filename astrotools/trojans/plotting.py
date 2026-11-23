@@ -157,3 +157,13 @@ def plot_family_periods(families, title, filename):
     ax.set_title(title)
     ax.legend()
     save(fig, filename)
+
+
+def plot_time_series(times, values, xlabel, ylabel, title, filename):
+    use_project_style()
+    fig, ax = plt.subplots(figsize=(7.0, 3.5))
+    ax.plot(times, values, color=L4_COLOR)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    save(fig, filename)
