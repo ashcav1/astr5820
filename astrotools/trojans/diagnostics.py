@@ -32,3 +32,12 @@ def libration_period(time, sigma):
     fraction = -centred[upward] / (centred[upward + 1] - centred[upward])
     crossings = time[upward] + fraction * (time[upward + 1] - time[upward])
     return np.mean(np.diff(crossings))
+
+
+def ratio_with_error(n4, n5): # N4/N5 with its poisson error, sigma_R = R sqrt(1/N4 + 1/N5)
+    if n5 == 0:
+        return np.inf, np.inf
+    if n4 == 0:
+        return 0.0, 0.0
+    ratio = n4 / n5
+    return ratio, ratio * np.sqrt(1.0 / n4 + 1.0 / n5)

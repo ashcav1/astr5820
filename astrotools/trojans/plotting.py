@@ -167,3 +167,30 @@ def plot_time_series(times, values, xlabel, ylabel, title, filename):
     ax.set_ylabel(ylabel)
     ax.set_title(title)
     save(fig, filename)
+
+def plot_ratio_vs_inclination(rows, title, filename): # rows from compare.ratio_by_bin, one point per bin centre
+    use_project_style()
+    centres = [(low + high) / 2.0 for low, high, *_ in rows]
+    ratios = [row[4] for row in rows]
+    errors = [row[5] for row in rows]
+    fig, ax = plt.subplots(figsize=(6.5, 4.0))
+    ax.axhline(1.0, color=GREY, linestyle="--", linewidth=1.2) # equal swarms
+    ax.errorbar(centres, ratios, yerr=errors, fmt="o-", color=OBSERVED_COLOR, capsize=3, markersize=7)
+    ax.set_xlabel("Proper inclination (deg)")
+    ax.set_ylabel("N4 / N5")
+    ax.set_title(title)
+    save(fig, filename)
+
+
+def plot_inclination_histograms(l4_inclinations, l5_inclinations, filename):
+    use_project_style()
+    fig, ax = plt.subplots(figsize=(6.5, 4.0))
+    bins = np.arange(0.0, 45.0, 2.5)
+    # density=True so the shapes compare even though L4 has more objects
+    ax.hist(l4_inclinations, bins=bins, density=True, histtype="step", color=L4_COLOR, linewidth=2, label="L4")
+    ax.hist(l5_inclinations, bins=bins, density=True, histtype="step", color=L5_COLOR, linewidth=2, label="L5")
+    ax.set_xlabel("Proper inclination (deg)")
+    ax.set_ylabel("Fraction per degree")
+    ax.set_title("L4 is flatter than L5")
+    ax.legend()
+    save(fig, filename)
