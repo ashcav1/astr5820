@@ -13,7 +13,7 @@ def describe_point(name, eigenvalues): # is an eq point stable, timescale
     frequencies = frequencies[frequencies > 0.0]
     if growth > 1e-9:
         efold_years = JUPITER_PERIOD_YR / (2.0 * np.pi * growth)
-        print(f"{name}: UNSTABLE  growth rate {growth:.4f}  e-folds in {efold_years:.2f} yr")
+        print(f"{name}: UNSTABLE")
     else:
         periods = JUPITER_PERIOD_YR / frequencies
         text = ", ".join(f"{p:.1f} yr" for p in periods)

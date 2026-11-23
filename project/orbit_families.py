@@ -8,12 +8,12 @@ system = CR3BP(9.54e-4)
 JUPITER_PERIOD_YR = 11.86
 START_SIZE = 5e-4
 
-POINT = "L2"
+POINT = "L4"
 N_ARCS = 4
 
-# (name for titles, name for files, "planar" or "vertical", mode in that plane from slowest, step, number of orbits)
+# name for titles, name for files, "planar" or "vertical", mode (only for L4 L5 since they have the long and short modes) in that plane from slowest, step, number of orbits
 FAMILIES = [
-    ("Lyapunov", "lyapunov", "planar", 0, 0.01, 400)
+    ("Family", "test_family", "vertical", 0, 0.01, 400)
 ]
 
 
