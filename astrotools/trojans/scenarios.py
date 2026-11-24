@@ -1,0 +1,111 @@
+# FILE: astrotools/trojans/scenarios.py
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import numpy as np
+import rebound
+import reboundx
+
+from astrotools.trojans import run as rn
+from astrotools.trojans import seeding
+
+M_JUPITER = 9.54e-4 # Msun
+M_EARTH = 3.003e-6 # Msun
+
+
+@dataclass
+class RunConfig: # every setting of one run, saved next to its results
+    scenario: str # control, jump, passing or growth
+    seed: int = 1
+    n_per_swarm: int = 500 # trojans kept in each swarm
+    offset_min: float = 30.0 # starting offset from L4/L5, deg
+    offset_max: float = 80.0
+    inc_min: float = 0.01 # starting inclination range, deg
+    inc_max: float = 0.01
+    t_end: float = 1.0e6 # yr
+    e_jupiter: float = 0.05
+    delta_a: float = 0.5 # jump size, AU
+    tau: float = 1000.0 # jump timescale, yr
+    planet_mass: float = 1.0 # passing planet, jupiter masses
+    planet_d: float = 13.0 # passing planet starts at y = -d * 5.2 AU, sets the perihelion
+    planet_theta: float = 330.0 # deg, aims the passage at L5
+    planet_inc: float = 0.0 # passing planet inclination, deg
+    track: str = "inward" # growth track: inward, insitu or outward
+    n_per_ring: int = 1000 # growth disk particles per 0.5 AU ring
+    outdir: str = "~/trojan_runs"
+    label: str = "run" # my name for the run, goes in the file names
+
+
+def sun_jupiter(e_jup=0.05, inc_jup_deg=1.3, mass=M_JUPITER, a=5.2): # sun + one planet, ready for test particles
+    sim = rebound.Simulation()
+    sim.units = ("yr", "AU", "Msun") # G = 4 pi^2
+    sim.add(m=1.0)
+    sim.add(m=mass, a=a, e=e_jup, inc=np.radians(inc_jup_deg))
+    sim.N_active = sim.N # everything so far has mass, anything added later is a test particle
+    sim.testparticle_type = 0 # test particles don't pull on anything
+    sim.integrator = "mercurius" # symplectic, switches to ias15 during close encounters
+    sim.dt = 0.5 # yr, about 1/24 of jupiter's orbit
+    return sim
+
+
+def start_swarms(cfg, e_jup, inc_jup_deg, prerun=2000.0, factor=12, n_offset_bins=10): # li et al 2023a seeding
+    rng = np.random.default_rng(cfg.seed) # same seed = same particles
+    sim = sun_jupiter(e_jup=e_jup, inc_jup_deg=inc_jup_deg)
+    # seed 12x more than needed
+    labels, offsets = seeding.add_trojan_swarms(
+        sim,
+        factor * cfg.n_per_swarm,
+        5.2,
+        (cfg.offset_min, cfg.offset_max),
+        (0.0, 0.3),
+        (cfg.inc_min, cfg.inc_max),
+        rng,
+    )
+    sim.move_to_com()
+    ids = np.arange(labels.size)
+    # run 2000 yr and see who is actually librating
+    prerun_result = rn.measure_tadpoles(sim, ids, window=prerun)
+    still_there = prerun_result["ids"]
+    edges = np.linspace(cfg.offset_min, cfg.offset_max, n_offset_bins + 1)
+    per_bin = cfg.n_per_swarm // n_offset_bins
+    chosen = []
+    for swarm in (4, 5):
+        # still a tadpole, in the swarm it started in
+        good = still_there[(prerun_result["swarm"] == swarm) & (labels[still_there] == swarm)]
+        for low, high in zip(edges[:-1], edges[1:]):
+            pool = good[(offsets[good] >= low) & (offsets[good] < high)]
+            if pool.size < per_bin:
+                raise RuntimeError(f"only {pool.size} L{swarm} particles at offset {low}-{high}")
+            chosen.extend(rng.choice(pool, size=per_bin, replace=False).tolist()) # same number from every offset band
+    ids = rn.keep_only(sim, ids, chosen)
+    sim.t = 0.0 # the prerun doesn't count
+    return sim, ids, labels
+
+
+def finish_swarm_run(sim, ids, labels, cfg): # integrate to t_end, then classify who's left
+    ids_start = ids.copy()
+    ids = rn.integrate_and_prune(sim, ids, cfg.t_end)
+    result = rn.measure_tadpoles(sim, ids)
+    result["ids_start"] = ids_start
+    result["start_swarm"] = labels[ids_start] # which swarm each one started in
+    return result
+
+
+def execute(cfg): # runs one config, saves the arrays (.npz) and the settings + counts (.json)
+    runner = globals()["run_" + cfg.scenario] # "jump" finds run_jump
+    result = runner(cfg)
+    n4 = int(np.count_nonzero(result["swarm"] == 4))
+    n5 = int(np.count_nonzero(result["swarm"] == 5))
+    outdir = Path(cfg.outdir).expanduser() # ~ becomes the home folder
+    outdir.mkdir(parents=True, exist_ok=True)
+    stem = f"{cfg.scenario}_{cfg.label}_seed{cfg.seed}"
+    np.savez(outdir / f"{stem}.npz", **result) # every array in the dict goes in one file
+    with open(outdir / f"{stem}.json", "w") as handle:
+        json.dump({**asdict(cfg), "N4": n4, "N5": n5}, handle, indent=2)
+    return n4, n5
+
+
+def run_control(cfg): # jupiter on its real orbit and nothing else, N4/N5 has to stay near 1
+    sim, ids, labels = start_swarms(cfg, cfg.e_jupiter, 1.3)
+    return finish_swarm_run(sim, ids, labels, cfg)
