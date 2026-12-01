@@ -1,4 +1,3 @@
-# FILE: astrotools/trojans/scenarios.py
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -108,4 +107,23 @@ def execute(cfg): # runs one config, saves the arrays (.npz) and the settings + 
 
 def run_control(cfg): # jupiter on its real orbit and nothing else, N4/N5 has to stay near 1
     sim, ids, labels = start_swarms(cfg, cfg.e_jupiter, 1.3)
+    return finish_swarm_run(sim, ids, labels, cfg)
+
+
+def attach_jump(sim, a_start, delta_a, tau, planet_index=1): # a(t) = a_start + delta_a (1 - exp(-t/tau)) with reboundx
+    extras = reboundx.Extras(sim)
+    migration = extras.load_force("exponential_migration")
+    extras.add_force(migration)
+    planet = sim.particles[planet_index]
+    planet.params["em_tau_a"] = tau # the parameters live on the planet
+    planet.params["em_aini"] = a_start
+    planet.params["em_afin"] = a_start + delta_a
+    return extras, migration # both are needed to switch it off later
+
+
+def run_jump(cfg): # jupiter jumps delta_a outward (li et al 2023a)
+    sim, ids, labels = start_swarms(cfg, cfg.e_jupiter, 1.3)
+    extras, migration = attach_jump(sim, 5.2, cfg.delta_a, cfg.tau)
+    ids = rn.integrate_and_prune(sim, ids, 15.0 * cfg.tau) # exp(-15) ~ 3e-7, the jump is over
+    extras.remove_force(migration) # the rest runs faster without it
     return finish_swarm_run(sim, ids, labels, cfg)
