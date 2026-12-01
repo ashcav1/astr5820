@@ -127,3 +127,41 @@ def run_jump(cfg): # jupiter jumps delta_a outward (li et al 2023a)
     ids = rn.integrate_and_prune(sim, ids, 15.0 * cfg.tau) # exp(-15) ~ 3e-7, the jump is over
     extras.remove_force(migration) # the rest runs faster without it
     return finish_swarm_run(sim, ids, labels, cfg)
+
+
+def seed_swarms(cfg, e_jup, inc_jup_deg, factor=12): # the seeding step of start_swarms on its own, nothing integrated yet
+    rng = np.random.default_rng(cfg.seed) # same seed, same draws as start_swarms
+    sim = sun_jupiter(e_jup=e_jup, inc_jup_deg=inc_jup_deg)
+    labels, offsets = seeding.add_trojan_swarms(
+        sim,
+        factor * cfg.n_per_swarm,
+        5.2,
+        (cfg.offset_min, cfg.offset_max),
+        (0.0, 0.3),
+        (cfg.inc_min, cfg.inc_max),
+        rng,
+    )
+    sim.move_to_com()
+    return sim, labels, offsets
+
+
+def start_swarms_seeded(cfg, e_jup, inc_jup_deg): # the trojans start_swarms picks, put back where they were seeded
+    _, chosen, labels = start_swarms(cfg, e_jup, inc_jup_deg) # the prerun only decides who gets picked
+    sim, _, offsets = seed_swarms(cfg, e_jup, inc_jup_deg) # a fresh copy of the seeded state, t = 0
+    ids = rn.keep_only(sim, np.arange(labels.size), chosen)
+    return sim, ids, labels, offsets
+
+
+def run_jump_restart(cfg): # the jump with every trojan starting from its seeded point, like li et al (probably)
+    sim, ids, labels, offsets = start_swarms_seeded(cfg, cfg.e_jupiter, 1.3)
+    ids_jump = ids.copy() # everyone who starts the jump
+    extras, migration = attach_jump(sim, 5.2, cfg.delta_a, cfg.tau)
+    ids = rn.integrate_and_prune(sim, ids, 15.0 * cfg.tau)
+    extras.remove_force(migration)
+    result = finish_swarm_run(sim, ids, labels, cfg)
+    result["ids_after_jump"] = result["ids_start"] # finish_swarm_run only sees who is left at 15 tau
+    result["after_jump_swarm"] = result["start_swarm"]
+    result["ids_start"] = ids_jump
+    result["start_swarm"] = labels[ids_jump]
+    result["start_offset"] = offsets[ids_jump] # deg past L4/L5 at the start
+    return result

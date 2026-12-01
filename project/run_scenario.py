@@ -12,7 +12,8 @@ from astrotools.trojans.scenarios import RunConfig, execute
 #SCENARIO = "control"
 #RUNS = [ ("test", [1], {"n_per_swarm": 20, "t_end": 5000, "outdir": "~/trojan_runs/tests"})]
 
-SCENARIO = "jump" 
+SCENARIO = "jump_restart" 
+
 RUNS = [
     ("I0-5", [1], {"n_per_swarm": 1000, "inc_min": 0.0, "inc_max": 5.0}),
     ("I5-10", [1], {"n_per_swarm": 1000, "inc_min": 5.0, "inc_max": 10.0}),
