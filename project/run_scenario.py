@@ -12,13 +12,13 @@ from astrotools.trojans.scenarios import RunConfig, execute
 #SCENARIO = "control"
 #RUNS = [ ("test", [1], {"n_per_swarm": 20, "t_end": 5000, "outdir": "~/trojan_runs/tests"})]
 
-SCENARIO = "growth" 
+#SCENARIO = "growth" 
 
-RUNS = [
+""" RUNS = [
     ("inward", [1, 2], {"track": "inward", "t_end": 2e5}),
     ("insitu", [1], {"track": "insitu", "t_end": 2e5}),
     ("outward", [1], {"track": "outward", "t_end": 2e5}),
-]
+] """
 
 """ RUNS = [
     ("I0-5", [1], {"n_per_swarm": 1000, "inc_min": 0.0, "inc_max": 5.0}),
@@ -41,6 +41,22 @@ RUNS = [
     ("I30-40", [1], {**SETTINGS, "inc_min": 30.0, "inc_max": 40.0}),
 ]
 '''
+
+SCENARIO = "passing"
+
+SETTINGS = {"n_per_swarm": 1000, "offset_min": 0.0, "offset_max": 40.0}
+RUNS = [
+    ("m15I0-5", [1], {**SETTINGS, "planet_mass": 1.5, "inc_min": 0.0, "inc_max": 5.0}),
+    ("m15I5-10", [1], {**SETTINGS, "planet_mass": 1.5, "inc_min": 5.0, "inc_max": 10.0}),
+    ("m15I10-15", [1], {**SETTINGS, "planet_mass": 1.5, "inc_min": 10.0, "inc_max": 15.0}),
+    ("m15I15-20", [1], {**SETTINGS, "planet_mass": 1.5, "inc_min": 15.0, "inc_max": 20.0}),
+    ("m15I20-30", [1], {**SETTINGS, "planet_mass": 1.5, "inc_min": 20.0, "inc_max": 30.0}),
+    ("m3I0-5", [1], {**SETTINGS, "planet_mass": 3.0, "inc_min": 0.0, "inc_max": 5.0}),
+    ("m3I5-10", [1], {**SETTINGS, "planet_mass": 3.0, "inc_min": 5.0, "inc_max": 10.0}),
+    ("m3I10-15", [1], {**SETTINGS, "planet_mass": 3.0, "inc_min": 10.0, "inc_max": 15.0}),
+    ("m3I15-20", [1], {**SETTINGS, "planet_mass": 3.0, "inc_min": 15.0, "inc_max": 20.0}),
+    ("m3I20-30", [1], {**SETTINGS, "planet_mass": 3.0, "inc_min": 20.0, "inc_max": 30.0}),
+]
 
 
 
