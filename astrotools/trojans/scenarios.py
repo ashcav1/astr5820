@@ -246,3 +246,86 @@ def run_passing(cfg): # a planet passes once through L5 (li et al 2023b)
     result = finish_swarm_run(sim, ids, labels, cfg)
     result["closest"] = closest # used for binary survival
     return result
+
+
+
+
+
+
+
+
+
+
+
+def pirani_track(fraction, track): # (a in AU, mass in Msun) a fraction 0 to 1 of the way through growth, read off pirani et al 2019 fig 1
+    a_points = np.array([18.0, 18.0, 17.5, 16.7, 15.2, 13.7, 12.0, 9.5, 7.8, 6.2, 5.4])
+    m_points = np.array([0.01, 0.3, 1.0, 3.0, 10.0, 20.0, 30.0, 50.0, 100.0, 250.0, 318.0]) # earth masses
+    s_points = np.array([0.0, 0.20, 0.32, 0.42, 0.52, 0.60, 0.68, 0.78, 0.86, 0.94, 1.0])
+    mass = np.exp(np.interp(fraction, s_points, np.log(m_points))) * M_EARTH # interp the log, mass spans 4 decades
+    inward = np.interp(fraction, s_points, a_points)
+    if track == "inward":
+        return inward, mass
+    if track == "insitu":
+        return 5.4, mass
+    if track == "outward":
+        return 23.4 - inward, mass # mirror of inward, 5.4 out to 18 AU
+    raise ValueError(f"unknown track {track}") # better than running the wrong thing overnight
+
+
+def add_disk_rings(sim, inner, outer, n_per_ring, rng): # cold planetesimals in 0.5 AU rings from inner to outer
+    for ring_start in np.arange(inner, outer - 0.25, 0.5):
+        for _ in range(n_per_ring):
+            sim.add(
+                a=rng.uniform(ring_start, ring_start + 0.5),
+                e=rng.uniform(0.0, 0.01),
+                inc=np.radians(rng.uniform(0.0, 0.01)),
+                Omega=rng.uniform(0.0, 2.0 * np.pi),
+                omega=rng.uniform(0.0, 2.0 * np.pi),
+                f=rng.uniform(0.0, 2.0 * np.pi),
+            )
+
+
+def run_growth(cfg): # a small core grows into jupiter while it migrates, trojans get captured out of the disk (pirani et al 2019)
+    rng = np.random.default_rng(cfg.seed)
+    duration = 0.69e6 # yr of growth
+    step = 50.0 # yr between steering updates
+    a0, m0 = pirani_track(0.0, cfg.track)
+    sim = sun_jupiter(e_jup=0.0, inc_jup_deg=0.0, mass=m0, a=a0)
+    sim.integrator = "whfast"
+    inner, outer = (16.5, 19.5) if cfg.track == "inward" else (4.4, 6.4) # disk around where the core starts
+    add_disk_rings(sim, inner, outer, cfg.n_per_ring, rng)
+    sim.move_to_com()
+    ids = np.arange(sim.N - sim.N_active)
+
+    extras = reboundx.Extras(sim)
+    migration = extras.load_force("modify_orbits_forces") # da/dt = a / tau_a, negative tau_a moves it in
+    extras.add_force(migration)
+    growth = extras.load_operator("modify_mass") # m grows as exp(t / tau_mass)
+    extras.add_operator(growth)
+
+    # every 50 yr, set tau_a and tau_mass so jupiter lands on the track 50 yr later
+    for k, t in enumerate(np.arange(0.0, duration, step)):
+        target_a, target_m = pirani_track(min((t + step) / duration, 1.0), cfg.track)
+        jupiter = sim.particles[1]
+        a_now = jupiter.orbit(primary=sim.particles[0]).a
+        rate = (target_a - a_now) / step
+        jupiter.params["tau_a"] = a_now / rate if abs(rate) > 1e-12 else 1e15 # 1e15 yr is basically off
+        grows = target_m > jupiter.m * (1.0 + 1e-14)
+        jupiter.params["tau_mass"] = step / np.log(target_m / jupiter.m) if grows else 1e15
+        sim.integrate(t + step, exact_finish_time=0)
+        if k % 40 == 0: # prune every 2000 yr
+            ids = rn.remove_lost(sim, ids, 1.0, 60.0)
+
+    # growth is done: switch both off, keep particles near jupiter's a, then run t_end more years
+    jupiter = sim.particles[1]
+    jupiter.params["tau_a"] = 1e15
+    jupiter.params["tau_mass"] = 1e15
+    a_jupiter = jupiter.orbit(primary=sim.particles[0]).a
+    near = []
+    for k in range(len(ids)):
+        orbit = sim.particles[sim.N_active + k].orbit(primary=sim.particles[0])
+        if abs(orbit.a - a_jupiter) < 0.6: # AU
+            near.append(int(ids[k]))
+    ids = rn.keep_only(sim, ids, near)
+    ids = rn.integrate_and_prune(sim, ids, duration + cfg.t_end, r_min=1.0, r_max=60.0)
+    return rn.measure_tadpoles(sim, ids)
