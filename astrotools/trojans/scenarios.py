@@ -165,3 +165,84 @@ def run_jump_restart(cfg): # the jump with every trojan starting from its seeded
     result["start_swarm"] = labels[ids_jump]
     result["start_offset"] = offsets[ids_jump] # deg past L4/L5 at the start
     return result
+
+
+
+
+
+
+
+def passing_planet_state(sim, mass, d_over_a, theta_deg, a_star=5.2, inc_deg=0.0): # parabolic planet aimed at L5 (li et al 2023b)
+    mu = sim.G * (sim.particles[0].m + mass)
+    # parabola frame: axis along x, sun at the focus, planet starts far away
+    x0 = -40.0 * a_star
+    y0 = -d_over_a * a_star
+    p = np.hypot(x0, y0) + x0 # semi-latus rectum from r = p / (1 + cos f), perihelion = p/2
+    f0 = np.arctan2(y0, x0) # true anomaly
+    vx0 = -np.sqrt(mu / p) * np.sin(f0)
+    vy0 = np.sqrt(mu / p) * (1.0 + np.cos(f0))
+    # tilt about the x axis
+    inc = np.radians(inc_deg)
+    y1, z1 = y0 * np.cos(inc), y0 * np.sin(inc)
+    vy1, vz1 = vy0 * np.cos(inc), vy0 * np.sin(inc)
+    # rotate so theta is measured from jupiter, then shift to the sun
+    star, planet = sim.particles[0], sim.particles[1]
+    rot = np.arctan2(planet.y - star.y, planet.x - star.x) - np.radians(theta_deg)
+    c, s = np.cos(rot), np.sin(rot)
+    return dict(
+        m=mass,
+        x=star.x + c * x0 - s * y1,
+        y=star.y + s * x0 + c * y1,
+        z=star.z + z1,
+        vx=star.vx + c * vx0 - s * vy1,
+        vy=star.vy + s * vx0 + c * vy1,
+        vz=star.vz + vz1,
+    ) # sim.add(**state) adds it
+
+
+def rebuilt_simulation(sim, massive, tests, integrator, dt): # fresh sim from particle copies, switching integrators mid-run crashed
+    fresh = rebound.Simulation()
+    fresh.units = ("yr", "AU", "Msun")
+    for particle in massive:
+        fresh.add(particle)
+    fresh.N_active = fresh.N
+    fresh.testparticle_type = 0
+    for particle in tests:
+        fresh.add(particle)
+    fresh.integrator = integrator
+    fresh.dt = dt
+    fresh.move_to_com()
+    return fresh
+
+
+def fly_planet_past(sim, cfg, duration=300.0, sample_dt=0.02): # 300 yr of ias15 with the extra planet, then back to mercurius without it
+    massive = [sim.particles[i].copy() for i in range(sim.N_active)]
+    tests = [sim.particles[i].copy() for i in range(sim.N_active, sim.N)]
+    state = passing_planet_state(sim, cfg.planet_mass * M_JUPITER, cfg.planet_d, cfg.planet_theta, inc_deg=cfg.planet_inc)
+    flyby = rebuilt_simulation(sim, massive + [rebound.Particle(simulation=sim, **state)], tests, "ias15", sample_dt / 2.0)
+    positions = np.empty((flyby.N, 3)) # filled in place every sample
+    closest = np.full(flyby.N - flyby.N_active, np.inf) # each particle's closest approach to the planet, AU
+    previous = None
+    for t in np.arange(sample_dt, duration + sample_dt / 2.0, sample_dt):
+        flyby.integrate(t)
+        flyby.serialize_particle_data(xyz=positions)
+        relative = positions[flyby.N_active:] - positions[2] # test particles relative to the planet (index 2)
+        if previous is not None:
+            # straight line between samples, closest point on that line
+            step = relative - previous
+            fraction = np.clip(-np.sum(previous * step, axis=1) / np.sum(step * step, axis=1), 0.0, 1.0)
+            nearest = previous + fraction[:, np.newaxis] * step
+            closest = np.minimum(closest, np.linalg.norm(nearest, axis=1))
+        previous = relative
+    massive = [flyby.particles[i].copy() for i in range(2)] # sun and jupiter, the planet is gone
+    tests = [flyby.particles[i].copy() for i in range(flyby.N_active, flyby.N)]
+    after = rebuilt_simulation(flyby, massive, tests, "mercurius", 0.5)
+    return after, closest
+
+
+def run_passing(cfg): # a planet passes once through L5 (li et al 2023b)
+    sim, ids, labels = start_swarms(cfg, 0.0, 0.0) # circular, flat jupiter like the paper
+    sim, closest = fly_planet_past(sim, cfg)
+    result = finish_swarm_run(sim, ids, labels, cfg)
+    result["closest"] = closest # used for binary survival
+    return result

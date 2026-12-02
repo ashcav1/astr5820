@@ -12,15 +12,27 @@ from astrotools.trojans.scenarios import RunConfig, execute
 #SCENARIO = "control"
 #RUNS = [ ("test", [1], {"n_per_swarm": 20, "t_end": 5000, "outdir": "~/trojan_runs/tests"})]
 
-SCENARIO = "jump_restart" 
+SCENARIO = "passing" 
 
-RUNS = [
+
+
+""" RUNS = [
     ("I0-5", [1], {"n_per_swarm": 1000, "inc_min": 0.0, "inc_max": 5.0}),
     ("I5-10", [1], {"n_per_swarm": 1000, "inc_min": 5.0, "inc_max": 10.0}),
     ("I10-15", [1], {"n_per_swarm": 1000, "inc_min": 10.0, "inc_max": 15.0}),
     ("I15-20", [1], {"n_per_swarm": 1000, "inc_min": 15.0, "inc_max": 20.0}),
     ("I20-30", [1], {"n_per_swarm": 1000, "inc_min": 20.0, "inc_max": 30.0}),
     ("I30-40", [1], {"n_per_swarm": 1000, "inc_min": 30.0, "inc_max": 40.0}),
+] """
+
+SETTINGS = {"n_per_swarm": 1000, "offset_min": 0.0, "offset_max": 40.0}
+RUNS = [
+    ("I0-5", [1], {**SETTINGS, "inc_min": 0.0, "inc_max": 5.0}),
+    ("I5-10", [1], {**SETTINGS, "inc_min": 5.0, "inc_max": 10.0}),
+    ("I10-15", [1], {**SETTINGS, "inc_min": 10.0, "inc_max": 15.0}),
+    ("I15-20", [1], {**SETTINGS, "inc_min": 15.0, "inc_max": 20.0}),
+    ("I20-30", [1], {**SETTINGS, "inc_min": 20.0, "inc_max": 30.0}),
+    ("I30-40", [1], {**SETTINGS, "inc_min": 30.0, "inc_max": 40.0}),
 ]
 
 def main():
