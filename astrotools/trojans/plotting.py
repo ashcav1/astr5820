@@ -1,41 +1,63 @@
+import logging
 import shutil
 from pathlib import Path
 
+import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 from cycler import cycler
-from matplotlib import animation
+from matplotlib import animation, font_manager
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 
-# Colors for a black background. Every color is at least 3:1 against black, and neighbors in
-# MECHANISM_COLORS stay apart in colorblind vision (checked with a palette validator).
+# One palette for every figure on a black background: blue, orange, purple and white, all at least 3:1 against black.
+# When two lines share a color they differ by marker and line style.
 BACKGROUND = "#000000"
 INK = "#f0efec" # titles, labels, legend text
 SOFT_INK = "#c3c2b7" # tick labels
-GREY = "#898781" # reference lines (N4/N5 = 1, sigma = 0)
+GREY = "#898781" # reference lines, like sigma = 0
 GRID = "#2c2c2a"
 AXIS = "#383835"
-L4_COLOR = "#3987e5"
-L5_COLOR = "#d95926"
+BLUE = "#3987e5"
+ORANGE = "#d95926"
+PURPLE = "#9085e9"
+L4_COLOR = BLUE
+L5_COLOR = ORANGE
 OBSERVED_COLOR = INK
-PASSING_COLOR = "#9085e9" # planet flyby, 1 jupiter mass
-PASSING_HEAVY_COLOR = "#d55181" # planet flyby, heavier planet
-JUMP_COLOR = "#c98500" # jump continued after the prerun
-JUMP_RESTART_COLOR = "#199e70" # jump restarted from the seeded state
-GROWTH_COLOR = "#0ca30c"
-PLANET_COLOR = "#e66767" # the passing planet in orbit plots
-SUN_COLOR = "#eda100"
+PASSING_COLOR = PURPLE # planet flyby, 1 jupiter mass
+PASSING_HEAVY_COLOR = PURPLE # planet flyby, heavier planet, told apart by marker and line style
+JUMP_COLOR = ORANGE # jumping jupiter after the warm start
+JUMP_RESTART_COLOR = ORANGE # jumping jupiter restarted from the seeded state
+GROWTH_COLOR = BLUE
+PLANET_COLOR = PURPLE # the passing planet in orbit plots
+SUN_COLOR = ORANGE
 JUPITER_COLOR = INK
 SWARM_COLORS = {4: L4_COLOR, 5: L5_COLOR}
-MECHANISM_COLORS = [PASSING_COLOR, PASSING_HEAVY_COLOR, JUMP_COLOR, JUMP_RESTART_COLOR] # this order is the checked one
-ORBIT_COLORS = [L4_COLOR, L5_COLOR, JUMP_RESTART_COLOR, PASSING_COLOR, JUMP_COLOR, PASSING_HEAVY_COLOR, GROWTH_COLOR, PLANET_COLOR]
-TRACK_COLORS = [JUMP_RESTART_COLOR, PASSING_COLOR, JUMP_COLOR, PASSING_HEAVY_COLOR, GROWTH_COLOR] # single trojans, never the L4/L5 colors
+MECHANISM_COLORS = [PASSING_COLOR, PASSING_HEAVY_COLOR, JUMP_COLOR, JUMP_RESTART_COLOR]
+ORBIT_COLORS = [BLUE, ORANGE, PURPLE, INK, GREY]
+TRACK_COLORS = [PURPLE, BLUE, ORANGE, INK, GREY] # single trojans
+PALETTE_CMAP = LinearSegmentedColormap.from_list("project", [BLUE, PURPLE, ORANGE]) # for anything colored by a number
+if "project" not in matplotlib.colormaps:
+    matplotlib.colormaps.register(PALETTE_CMAP) # so the style can name it
 MARKERS = ["s", "^", "D", "v", "P", "X", "h", "*"] # a second way to tell lines apart besides color
 LAGRANGE_NAMES = ["L1", "L2", "L3", "L4", "L5"]
 SHOW_FIGURES = True # False closes each figure after saving, for scripts that make many
+TITLES = False # no figure or panel titles; the slide or caption says what a figure shows
+TEX_ROOTS = [Path("/Library/TeX/Root"), *sorted(Path("/usr/local/texlive").glob("20*"))] # where MacTeX keeps its fonts
 
 
-def use_project_style(): # black background everywhere, applied when this module is imported
+def latex_font(): # computer modern from the tex install (CMU Serif also has greek and degree signs), else matplotlib's cmr10
+    names = ("cmunrm", "cmunbx", "cmunti", "cmunbi") # roman, bold, italic, bold italic
+    paths = {(root / "texmf-dist/fonts/opentype/public/cm-unicode" / f"{name}.otf").resolve() for root in TEX_ROOTS for name in names}
+    for path in paths: # a set, since /Library/TeX/Root links to one of the texlive years
+        if path.exists():
+            font_manager.fontManager.addfont(str(path))
+    logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR) # CMU Serif's regular is listed as weight 500, so matplotlib warns on every label
+    names = {font.name for font in font_manager.fontManager.ttflist}
+    return "CMU Serif" if "CMU Serif" in names else "cmr10"
+
+
+def use_project_style(): # black background and latex fonts everywhere, applied when this module is imported
     plt.rcParams.update(
         {
             "figure.facecolor": BACKGROUND,
@@ -46,6 +68,10 @@ def use_project_style(): # black background everywhere, applied when this module
             "savefig.dpi": 200,
             "savefig.bbox": "tight",
             "font.size": 11,
+            "font.family": "serif",
+            "font.serif": [latex_font(), "DejaVu Serif"],
+            "mathtext.fontset": "cm", # math in computer modern too
+            "axes.formatter.use_mathtext": True, # tick labels as well
             "text.color": INK,
             "axes.labelcolor": INK,
             "axes.titlecolor": INK,
@@ -62,7 +88,7 @@ def use_project_style(): # black background everywhere, applied when this module
             "legend.frameon": False,
             "legend.labelcolor": INK,
             "errorbar.capsize": 3,
-            "image.cmap": "viridis",
+            "image.cmap": "project",
             "animation.embed_limit": 100.0, # MB, so notebook animations aren't cut off
         }
     )
@@ -107,8 +133,21 @@ def nothing_to_plot(what): # prints why a plot was skipped instead of failing
     return None, None
 
 
+def add_title(ax, text, **options): # only drawn when TITLES is on
+    if TITLES:
+        ax.set_title(text, **options)
+
+
+def black_3d(ax): # the 3d panes ignore rcParams
+    ax.set_facecolor(BACKGROUND)
+    for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+        axis.set_pane_color(BACKGROUND)
+        axis._axinfo["grid"]["color"] = GRID
+        axis.line.set_color(AXIS)
+
+
 def outside_legend(ax, handles=None): # legends always sit to the right of the axes, never on top of the data
-    options = {"loc": "upper left", "bbox_to_anchor": (1.02, 1.0), "borderaxespad": 0.0, "fontsize": 9}
+    options = {"loc": "upper left", "bbox_to_anchor": (1.02, 1.0), "borderaxespad": 0.0, "fontsize": "small"}
     return ax.legend(handles=handles, **options) if handles is not None else ax.legend(**options)
 
 
@@ -128,9 +167,10 @@ def plot_zero_velocity(x, y, jacobi_grid, levels, titles, mu, points, filename):
         ax.contour(x, y, jacobi_grid, levels=[c], colors=[SOFT_INK], linewidths=0.8)
         mark_system(ax, mu, points)
         ax.set_aspect("equal")
-        ax.set_title(f"{title}\nC = {c:.4f}", fontsize=9)
-        ax.set_xlabel("x [-]")
-    axes[0].set_ylabel("y [-]")
+        add_title(ax, title, fontsize=9)
+        ax.text(0.03, 0.97, f"$C = {c:.4f}$", transform=ax.transAxes, va="top", fontsize=9, color=SOFT_INK)
+        ax.set_xlabel("$x$ [-]")
+    axes[0].set_ylabel("$y$ [-]")
     save(fig, filename)
     return fig, axes
 
@@ -141,10 +181,10 @@ def plot_routh(mus, slow, fast, growth, routh_limit, filename):
     ax.plot(mus, fast, color=L5_COLOR, label="Epicyclic frequency")
     ax.plot(mus, growth, color=JUMP_RESTART_COLOR, label="Growth rate")
     ax.axvline(routh_limit, color=GREY, linestyle="--", linewidth=1.2)
-    ax.text(routh_limit + 0.0007, 0.42, f"Routh limit\n$\\mu$ = {routh_limit:.4f}", color=SOFT_INK)
+    ax.text(routh_limit + 0.0007, 0.42, f"Routh limit\n$\\mu = {routh_limit:.4f}$", color=SOFT_INK)
     ax.set_xlabel("Mass ratio $\\mu$")
     ax.set_ylabel("Rate (per unit time)")
-    ax.set_title("Routh stability criterion")
+    add_title(ax, "Routh stability criterion")
     outside_legend(ax)
     save(fig, filename)
     return fig, ax
@@ -156,8 +196,8 @@ def plot_rotating_orbits(paths, mu, points, filename): # paths = list of (label,
         ax.plot(x, y, color=color, linewidth=0.9, label=label)
     mark_system(ax, mu, points)
     ax.set_aspect("equal")
-    ax.set_xlabel("x [-]")
-    ax.set_ylabel("y [-]")
+    ax.set_xlabel("$x$ [-]")
+    ax.set_ylabel("$y$ [-]")
     outside_legend(ax)
     save(fig, filename)
     return fig, ax
@@ -170,9 +210,9 @@ def plot_orbits_about_point(paths, point, point_name, title, filename): # paths 
     ax.scatter([point[0]], [point[1]], color=GREY, s=30, zorder=5)
     ax.annotate(point_name, point[:2], textcoords="offset points", xytext=(5, 5), color=SOFT_INK)
     ax.set_aspect("equal", adjustable="datalim")
-    ax.set_xlabel("x [-]")
-    ax.set_ylabel("y [-]")
-    ax.set_title(title)
+    ax.set_xlabel("$x$ [-]")
+    ax.set_ylabel("$y$ [-]")
+    add_title(ax, title)
     outside_legend(ax)
     save(fig, filename)
     return fig, ax
@@ -183,8 +223,8 @@ def plot_convergence(histories, title, filename): # histories = list of (label, 
     for (label, norms), color, marker in zip(histories, series_colors(len(histories)), MARKERS):
         ax.semilogy(np.arange(1, len(norms) + 1), norms, marker=marker, color=color, label=label)
     ax.set_xlabel("Iteration")
-    ax.set_ylabel("|F|")
-    ax.set_title(title)
+    ax.set_ylabel("$|F|$")
+    add_title(ax, title)
     outside_legend(ax)
     save(fig, filename)
     return fig, ax
@@ -193,12 +233,8 @@ def plot_convergence(histories, title, filename): # histories = list of (label, 
 def plot_family(paths, jacobi_values, point, point_name, title, filename): # 3d, one color per jacobi constant
     fig = plt.figure(figsize=(7.0, 6.0))
     ax = fig.add_subplot(projection="3d")
-    ax.set_facecolor(BACKGROUND)
-    for axis in (ax.xaxis, ax.yaxis, ax.zaxis): # the 3d panes ignore rcParams
-        axis.set_pane_color(BACKGROUND)
-        axis._axinfo["grid"]["color"] = GRID
-        axis.line.set_color(AXIS)
-    colormap = plt.get_cmap("viridis")
+    black_3d(ax)
+    colormap = PALETTE_CMAP
     scale = plt.Normalize(min(jacobi_values), max(jacobi_values))
     for (x, y, z), jacobi in zip(paths, jacobi_values):
         ax.plot(x, y, z, color=colormap(scale(jacobi)), linewidth=0.8)
@@ -209,11 +245,11 @@ def plot_family(paths, jacobi_values, point, point_name, title, filename): # 3d,
     ax.set_zlim(-max(in_plane, height), max(in_plane, height))
     ax.set_aspect("equal")
     ax.locator_params(nbins=4)
-    ax.set_xlabel("x [-]")
-    ax.set_ylabel("y [-]")
-    ax.set_zlabel("z [-]")
-    ax.set_title(title)
-    fig.colorbar(plt.cm.ScalarMappable(norm=scale, cmap=colormap), ax=ax, label="Jacobi constant [-]", shrink=0.7, pad=0.12, format="%.5f")
+    ax.set_xlabel("$x$ [-]")
+    ax.set_ylabel("$y$ [-]")
+    ax.set_zlabel("$z$ [-]")
+    add_title(ax, title)
+    fig.colorbar(plt.cm.ScalarMappable(norm=scale, cmap=colormap), ax=ax, label="Jacobi constant [-]", shrink=0.7, pad=0.12, format="%.6f")
     save(fig, filename)
     return fig, ax
 
@@ -225,7 +261,7 @@ def plot_family_periods(families, title, filename): # families = list of (label,
     ax.set_yscale("log")
     ax.set_xlabel("Jacobi constant [-]")
     ax.set_ylabel("Period (yr)")
-    ax.set_title(title)
+    add_title(ax, title)
     outside_legend(ax)
     save(fig, filename)
     return fig, ax
@@ -236,7 +272,7 @@ def plot_time_series(times, values, xlabel, ylabel, title, filename, color=L4_CO
     ax.plot(times, values, color=color)
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
-    ax.set_title(title)
+    add_title(ax, title)
     save(fig, filename)
     return fig, ax
 
@@ -250,7 +286,7 @@ def plot_series(x, ys, labels, xlabel, ylabel, title, filename, logy=False, colo
         ax.set_yscale("log")
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
-    ax.set_title(title)
+    add_title(ax, title)
     if len(ys) > 1:
         outside_legend(ax)
     save(fig, filename)
@@ -262,11 +298,10 @@ def plot_ratio_vs_inclination(rows, title, filename): # rows from compare.ratio_
         return nothing_to_plot("no inclination bins")
     centres = [(low + high) / 2.0 for low, high, *_ in rows]
     fig, ax = plt.subplots(figsize=(6.5, 4.0))
-    ax.axhline(1.0, color=GREY, linestyle="--", linewidth=1.2) # equal swarms
     ax.errorbar(centres, [row[4] for row in rows], yerr=[row[5] for row in rows], fmt="o-", color=OBSERVED_COLOR, markersize=7)
     ax.set_xlabel("Proper inclination (deg)")
-    ax.set_ylabel("N4 / N5")
-    ax.set_title(title)
+    ax.set_ylabel("$N_4/N_5$")
+    add_title(ax, title)
     save(fig, filename)
     return fig, ax
 
@@ -279,7 +314,6 @@ def plot_inclination_histograms(l4_inclinations, l5_inclinations, filename):
     ax.hist(l5_inclinations, bins=bins, density=True, histtype="step", color=L5_COLOR, linewidth=2, label="L5")
     ax.set_xlabel("Proper inclination (deg)")
     ax.set_ylabel("Fraction per degree")
-    ax.set_title("L4 is flatter than L5")
     outside_legend(ax)
     save(fig, filename)
     return fig, ax
@@ -296,26 +330,27 @@ def plot_amplitude_histograms(l4_amplitudes, l5_amplitudes, title, filename): # 
             ax.hist(amplitudes, bins=bins, density=True, histtype="step", color=SWARM_COLORS[swarm], linewidth=2, label=f"L{swarm} ({amplitudes.size})")
     ax.set_xlabel("Libration amplitude (deg)")
     ax.set_ylabel("Fraction per degree")
-    ax.set_title(title)
+    add_title(ax, title)
     outside_legend(ax)
     save(fig, filename)
     return fig, ax
 
 
-def plot_model_comparison(observed_rows, models, filename): # models = list of (label, centres, ratios, errors, color)
+def plot_model_comparison(observed_rows, models, filename, observed_label="Observed background"): # models = list of (label, centres, ratios, errors, color[, linestyle[, marker]])
     fig, ax = plt.subplots(figsize=(7.5, 4.8))
-    ax.axhline(1.0, color=GREY, linestyle="--", linewidth=1.2)
     centres = [(low + high) / 2.0 for low, high, *_ in observed_rows]
     ax.errorbar(
         centres, [r[4] for r in observed_rows], yerr=[r[5] for r in observed_rows],
-        fmt="o-", color=OBSERVED_COLOR, markersize=7, label="Observed background",
+        fmt="o-", color=OBSERVED_COLOR, markersize=7, label=observed_label,
     )
-    for (label, x, ratio, error, color), marker in zip(models, MARKERS):
+    for model, default_marker in zip(models, MARKERS):
+        label, x, ratio, error, color, *style = model # optional line style and marker tell apart two models of one color
+        linestyle = style[0] if style else "-"
+        marker = style[1] if len(style) > 1 else default_marker
         if len(x): # skip a scan that hasn't been run yet
-            ax.errorbar(x, ratio, yerr=error, fmt=marker + "-", color=color, markersize=6, label=label)
+            ax.errorbar(x, ratio, yerr=error, marker=marker, linestyle=linestyle, color=color, markersize=7, label=label)
     ax.set_xlabel("Inclination (deg)")
-    ax.set_ylabel("N4 / N5")
-    ax.set_title("Which mechanism matches the observed inclination trend?")
+    ax.set_ylabel("$N_4/N_5$")
     outside_legend(ax)
     save(fig, filename)
     return fig, ax
@@ -338,7 +373,7 @@ def plot_survival_by(table, column, bins, xlabel, title, filename): # fraction o
     ax.set_ylim(-0.02, 1.02)
     ax.set_xlabel(xlabel)
     ax.set_ylabel("Fraction that survived")
-    ax.set_title(title)
+    add_title(ax, title)
     outside_legend(ax)
     save(fig, filename)
     return fig, ax
@@ -357,7 +392,7 @@ def plot_fates(table, title, filename): # how many trojans of each swarm ended e
         ax.bar_label(bars, color=SOFT_INK, fontsize=8, padding=2)
     ax.set_xticks(x, fates, fontsize=9)
     ax.set_ylabel("Trojans")
-    ax.set_title(title)
+    add_title(ax, title)
     ax.grid(axis="x", visible=False)
     outside_legend(ax)
     save(fig, filename)
@@ -411,9 +446,9 @@ def rotating_axes(ax, limit, title): # equal axes in AU, jupiter on +x
     ax.set_xlim(-limit, limit)
     ax.set_ylim(-limit, limit)
     ax.set_aspect("equal")
-    ax.set_xlabel("x (AU, Jupiter on the +x axis)")
-    ax.set_ylabel("y (AU)")
-    ax.set_title(title)
+    ax.set_xlabel("$x$ (AU)")
+    ax.set_ylabel("$y$ (AU)")
+    add_title(ax, title)
 
 
 def plot_tracks_rotating(track, title, filename, limit=8.0): # the followed trojans' paths in jupiter's rotating frame
@@ -442,7 +477,7 @@ def plot_track_elements(track, title, filename, zoom=True): # sigma, a, e and in
     t, t_label = time_axis(track["t"])
     colors, labels = track_colors(track)
     fig, axes = plt.subplots(4, 1, figsize=(8.0, 9.0), sharex=True)
-    names = [("sigma", "σ (deg)"), ("a", "a (AU)"), ("e", "e"), ("inc", "Inclination (deg)")]
+    names = [("sigma", "$\\sigma$ (deg)"), ("a", "$a$ (AU)"), ("e", "$e$"), ("inc", "Inclination (deg)")]
     for ax, (name, ylabel) in zip(axes, names):
         for k, color in enumerate(colors):
             ax.plot(t, track[name][:, k], color=color, linewidth=0.8, alpha=1.0 if labels else 0.35, label=labels[k] if labels else None)
@@ -456,7 +491,7 @@ def plot_track_elements(track, title, filename, zoom=True): # sigma, a, e and in
     axes[0].set_ylim(-190.0, 190.0)
     axes[1].plot(t, track["jupiter_a"], "--", color=GREY, linewidth=1.2, label="Jupiter")
     axes[-1].set_xlabel(t_label)
-    axes[0].set_title(title)
+    add_title(axes[0], title)
     handles = axes[1].get_legend_handles_labels()[0] if labels else swarm_handles() + [axes[1].get_lines()[-1]]
     outside_legend(axes[0], handles=handles)
     save(fig, filename)
@@ -475,8 +510,8 @@ def plot_sigma_tracks(track, title, filename): # just sigma against time
         ax.axhline(level, color=GREY, linestyle="--", linewidth=1.0)
     ax.set_ylim(-190.0, 190.0)
     ax.set_xlabel(t_label)
-    ax.set_ylabel("σ (deg)")
-    ax.set_title(title)
+    ax.set_ylabel("$\\sigma$ (deg)")
+    add_title(ax, title)
     outside_legend(ax, handles=None if labels else swarm_handles())
     save(fig, filename)
     return fig, ax
@@ -493,7 +528,8 @@ def plot_swarm_snapshot(track, index, title, filename, limit=8.0): # every follo
         ax.scatter(track["planet_x"][index], track["planet_y"][index], s=60, color=PLANET_COLOR, zorder=6)
     t, t_label = time_axis(track["t"])
     unit = t_label.split("(")[1][:-1] # yr, kyr or Myr
-    rotating_axes(ax, limit, f"{title}, t = {t[index]:.4g} {unit}")
+    rotating_axes(ax, limit, title)
+    ax.text(0.02, 0.97, f"$t = {t[index]:.4g}$ {unit}", transform=ax.transAxes, va="top", color=INK)
     outside_legend(ax, handles=swarm_handles() + frame_handles(track))
     save(fig, filename)
     return fig, ax
@@ -530,7 +566,7 @@ def animate_tracks(track, title, filename, trail=40, fps=30, limit=8.0): # rotat
             frame[name + " label"].xy = point
         planet_path.set_data(track["planet_x"][: j + 1], track["planet_y"][: j + 1])
         planet.set_offsets([[track["planet_x"][j], track["planet_y"][j]]])
-        clock.set_text(f"t = {t[j]:.4g} {unit}")
+        clock.set_text(f"$t = {t[j]:.4g}$ {unit}")
         return [dots, planet, planet_path, clock, frame["jupiter"], frame["L4"], frame["L5"], frame["L4 label"], frame["L5 label"], *trails]
 
     movie = animation.FuncAnimation(fig, draw, frames=n_frames, interval=1000.0 / fps, blit=True)
@@ -545,3 +581,69 @@ def animate_tracks(track, title, filename, trail=40, fps=30, limit=8.0): # rotat
         plt.close(fig)
     print("Saved", path)
     return fig, movie
+
+
+def plot_rotating_3d(paths, filename, colors=None, view=(26.0, -62.0), zoom=False): # paths = list of (label, x, y, z) in units of jupiter's distance, jupiter on +x; zoom=True frames just the paths
+    fig = plt.figure(figsize=(8.0, 6.5))
+    ax = fig.add_subplot(projection="3d")
+    black_3d(ax)
+    colors = colors or (TRACK_COLORS if len(paths) <= len(TRACK_COLORS) else series_colors(len(paths)))
+    for (label, x, y, z), color in zip(paths, colors):
+        ax.plot(x, y, z, color=color, linewidth=0.35 if zoom else 0.7, label=label)
+    points = np.concatenate([np.column_stack(path[1:]) for path in paths])
+    if zoom: # a box around the paths, same scale on every axis
+        centre = (points.max(axis=0) + points.min(axis=0)) / 2.0
+        half = (points.max(axis=0) - points.min(axis=0)).max() / 2.0 * 1.05
+        low, high = centre - half, centre + half
+        low[2], high[2] = centre[2] - np.abs(points[:, 2] - centre[2]).max() * 1.05, centre[2] + np.abs(points[:, 2] - centre[2]).max() * 1.05
+    else:
+        ax.scatter([0.0], [0.0], [0.0], color=SUN_COLOR, s=60, depthshade=False, label="Sun")
+        ax.scatter([1.0], [0.0], [0.0], color=JUPITER_COLOR, s=25, depthshade=False, label="Jupiter")
+        height = np.abs(points[:, 2]).max()
+        low, high = np.array([-1.1, -1.1, -height]), np.array([1.1, 1.1, height])
+    for name, angle in (("L4", 60.0), ("L5", -60.0)):
+        point = np.array([np.cos(np.radians(angle)), np.sin(np.radians(angle)), 0.0])
+        if np.all((point >= low) & (point <= high)): # only the points inside the box
+            ax.scatter(*point, color=INK, marker="x", s=40, depthshade=False, zorder=10)
+            ax.text(*point, f"  {name}", color=INK)
+    ax.set_xlim(low[0], high[0])
+    ax.set_ylim(low[1], high[1])
+    ax.set_zlim(low[2], high[2])
+    ax.set_aspect("equal")
+    ax.view_init(*view)
+    ax.locator_params(nbins=4)
+    ax.set_xlabel("$x/r_J$")
+    ax.set_ylabel("$y/r_J$")
+    ax.set_zlabel("$z/r_J$")
+    outside_legend(ax)
+    save(fig, filename)
+    return fig, ax
+
+
+def plot_flyby_path(planet_x, planet_y, r_jupiter, mu, filename, limit=10.0): # top-down view of a passing planet in jupiter's rotating frame, AU, sun at 0 and jupiter on +x
+    fig, ax = plt.subplots(figsize=(6.5, 6.5))
+    angle = np.linspace(0.0, 2.0 * np.pi, 400)
+    ax.plot(r_jupiter * np.cos(angle), r_jupiter * np.sin(angle), ":", color=GREY, linewidth=1.0) # jupiter's orbit
+    ax.plot(planet_x, planet_y, color=PLANET_COLOR, linewidth=2.0, label="Passing planet")
+    inside = np.flatnonzero(np.hypot(planet_x, planet_y) < 0.8 * limit)
+    for k in (inside[len(inside) // 4], inside[3 * len(inside) // 4]) if inside.size > 8 else ():
+        ax.annotate("", xy=(planet_x[k + 1], planet_y[k + 1]), xytext=(planet_x[k], planet_y[k]),
+                    arrowprops={"arrowstyle": "-|>", "color": PLANET_COLOR, "lw": 2.0, "mutation_scale": 18}) # direction of travel
+    ax.scatter([0.0], [0.0], color=SUN_COLOR, s=110, zorder=5, label="Sun")
+    ax.scatter([r_jupiter], [0.0], color=JUPITER_COLOR, s=45, zorder=5, label="Jupiter")
+    hill = r_jupiter * (mu / 3.0) ** (1.0 / 3.0)
+    points = {"L1": (r_jupiter - hill, 0.0), "L2": (r_jupiter + hill, 0.0), "L3": (-r_jupiter, 0.0),
+              "L4": (r_jupiter * 0.5, r_jupiter * np.sqrt(3.0) / 2.0), "L5": (r_jupiter * 0.5, -r_jupiter * np.sqrt(3.0) / 2.0)}
+    ax.scatter([p[0] for p in points.values()], [p[1] for p in points.values()], marker="x", color=INK, s=45, zorder=6, label="Lagrange points")
+    for name, (x, y) in points.items():
+        if name in ("L1", "L2"):
+            continue # too close to jupiter to label at this scale
+        ax.annotate(name, (x, y), textcoords="offset points", xytext=(7, 7), color=INK)
+    ax.set_xlim(-limit, limit)
+    ax.set_ylim(-limit, limit)
+    ax.set_aspect("equal")
+    ax.set_xlabel("$x$ (AU)")
+    ax.set_ylabel("$y$ (AU)")
+    outside_legend(ax)
+    save(fig, filename)
+    return fig, ax
