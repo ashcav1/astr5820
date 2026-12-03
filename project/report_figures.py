@@ -45,7 +45,7 @@ def models(runs): # (label, centres, ratios, errors, color, line style, marker) 
     return [("Planet flyby, 1 $M_J$", *curve("passing", "I"), plotting.PURPLE, "--", "s"),
             ("Planet flyby, 1.5 $M_J$", *curve("passing", "m15I"), plotting.PURPLE, "-", "^"),
             ("Jumping Jupiter, after warm start", *curve("jump", "I"), plotting.ORANGE, "--", "s"),
-            ("Jumping Jupiter, from initial conditions", *curve("jump_restart", "I"), plotting.ORANGE, "-", "^"),
+            ("Jumping Jupiter, from seeded state", *curve("jump_restart", "I"), plotting.ORANGE, "-", "^"),
             ("Growth, inward migration", np.array([2.5]), np.array([ratio]), np.array([error]), plotting.BLUE, "-", "D")]
 
 
@@ -77,7 +77,7 @@ def element_curve(runs, scenario, prefix, key, bins, weights): # survivors' N4/N
 
 def observed_figure(table, background): # N4/N5 against proper inclination, all background trojans and two size groups
     rows = compare.ratio_by_bin(background["I_p"], background["swarm"], compare.INCLINATION_BINS)
-    fig, ax = plt.subplots(figsize=(0.52 * WIDTH, 1.95))
+    fig, ax = plt.subplots(figsize=(0.52 * WIDTH, 1.8))
     draw(ax, [(a + b) / 2.0 for a, b, *_ in rows], [r[4] for r in rows], INK, label="All, $H<13.8$")
     print("observed by inclination:", [(a, b, n4, n5, round(r, 2), round(e, 2)) for a, b, n4, n5, r, e in rows])
     for label, low, high, color, marker in (("$H<12$", 0.0, 12.0, plotting.PURPLE, "s"), ("$12\\leq H<13.8$", 12.0, 13.8, plotting.ORANGE, "^")):
@@ -93,7 +93,7 @@ def observed_figure(table, background): # N4/N5 against proper inclination, all 
 
 
 def comparison_figure(rows, curves, background, runs): # every experiment against the observed ratio, by inclination, eccentricity and proper a - a_J
-    fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.35))
+    fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.15))
     ax = axes[0]
     draw(ax, [(a + b) / 2.0 for a, b, *_ in rows], [r[4] for r in rows], INK)
     for label, x, y, _, color, linestyle, marker in curves:
